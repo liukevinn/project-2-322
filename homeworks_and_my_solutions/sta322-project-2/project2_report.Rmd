@@ -282,7 +282,7 @@ se_diff <- sqrt(s2 / 4 + s2 / 4)
 
 **We recommend design `r best`: an 8.5 cm rotor, short (7.5 cm) and narrow (3.2 cm) legs, and no paper clip.** Its mean flight time is `r fmt(tab3$mean[1])` seconds (95% CI: `r fmt(tab3$lo[1])` to `r fmt(tab3$hi[1])`). It beats the runner-up, `r second` (the same design with long legs, `r fmt(tab3$mean[2])` seconds), by `r fmt(diff_best)` seconds (95% CI: `r fmt(diff_best - crit*se_diff)` to `r fmt(diff_best + crit*se_diff)`, using $\widehat{\text{Var}} = s^2/4 + s^2/4$). We picked R *because* it had the highest mean, which calls for some caution. But a gap of about `r round(diff_best / se_diff)` standard errors is far larger than chance would plausibly produce among 16 conditions.
 
-This fits Questions 1 and 2: R uses the long rotor, avoids the clip, and pairs the rotor with the short, narrow legs where it helps most. The recommendation only covers the levels we tested (a 9 cm rotor might do even better), and it rests on a single helicopter of this design (Section 6).
+This fits Questions 1 and 2: R uses the long rotor, avoids the clip, and pairs the rotor with the short, narrow legs where it helps most. The recommendation only covers the levels we tested (a 9 cm rotor might do even better), and it rests on a single helicopter of this design (Section 5).
 
 ## Checking the model assumptions
 
@@ -311,63 +311,6 @@ sd_clip <- tapply(cells$sd, cells$P, function(s) sqrt(mean(s^2)))
 * **No drift across drops:** The mean times for drops 1 to 4 were `r paste(fmt(trial_means), collapse = ", ")` seconds, and neither the means nor the residuals show a trend. So there's no sign of helicopter wear or of the timer's technique changing.
 * **Equal variance:** Clip flights vary less (typical SD `r fmt(sd_clip["1"], 3)` s) than no-clip flights (`r fmt(sd_clip["0"], 3)` s), likely because the added weight stabilizes the fall. This matters less than it seems. With equal cell sizes, the pooled $s^2$ is exactly the average of the 16 condition variances. Every main effect and averaged interaction weights all 16 conditions equally, so the pooled SEs for Questions 1 and 2 are *identical* to Neyman SEs that use each condition's own variance. Only the individual condition CIs in Question 3 are affected: they are too wide for clip conditions and too narrow for no-clip ones. However, given R's large margin, this doesn't change our recommendation.
 
-# Revisiting the design: what if we had run a half replicate?
-
-Our full data let us test the decision to reject a half replicate. The 16 conditions split into the two half replicates with defining contrast $RLWP$:
-
-* **Half A** (even number of high factors): 0, RL, RW, RP, LW, LP, WP, RLWP
-* **Half B** (odd number of high factors): R, L, W, P, RLW, RLP, RWP, LWP
-
-We analyzed each half's 32 flights as if they were the whole experiment. We fit the most a half replicate allows: the intercept, the 4 main effects, and $RL$, $RW$ and $RP$, which is 8 coefficients for 8 conditions. Table 8 compares these estimates with the full-factorial ones.
-
-```{r half}
-pm <- function(x) 2 * x - 1          # +1/-1 coding, so effects are averaged effects
-heli_pm <- transform(heli, R = pm(R), L = pm(L), W = pm(W), P = pm(P))
-nhigh <- heli$R + heli$L + heli$W + heli$P
-halfA <- heli_pm[nhigh %% 2 == 0, ]
-halfB <- heli_pm[nhigh %% 2 == 1, ]
-
-full_pm <- lm(time ~ R * L * W * P, data = heli_pm)
-fit_half <- function(d) lm(time ~ R + L + W + P + R:L + R:W + R:P, data = d)
-fA <- fit_half(halfA); fB <- fit_half(halfB)
-
-# main effect (high - low) = 2 * coef; R x W difference of rotor effects = 4 * coef
-mult <- c(R = 2, L = 2, W = 2, P = 2, "R:W" = 4)
-get_est <- function(f) coef(f)[names(mult)] * mult
-get_ci  <- function(f) confint(f)[names(mult), ] * mult
-
-eA <- get_est(fA); cA <- get_ci(fA)
-eB <- get_est(fB); cB <- get_ci(fB)
-eF <- get_est(full_pm)
-
-cellsA <- cells[(cells$R + cells$L + cells$W + cells$P) %% 2 == 0, ]
-halfA_best <- as.character(cellsA$treatment[which.max(cellsA$mean)])
-
-alias <- c(R = "LWP", L = "RWP", W = "RLP", P = "RLW", "R:W" = "LP")
-alias_val <- c(2 * coef(full_pm)[c("L:W:P", "R:W:P", "R:L:P", "R:L:W")],
-               4 * coef(full_pm)["L:P"])
-
-kable(data.frame(
-  Effect = c("Rotor (R)", "Leg length (L)", "Leg width (W)", "Clip (P)", "R x W"),
-  Full = fmt(eF, 3),
-  `Half A` = fmt(eA, 3), `Half A CI` = ci(cA[, 1], cA[, 2], 3),
-  `Half B` = fmt(eB, 3), `Half B CI` = ci(cB[, 1], cB[, 2], 3),
-  `Alias (size)` = paste0(alias, " (", fmt(alias_val, 3), ")"),
-  check.names = FALSE),
-  booktabs = TRUE, linesep = "", row.names = FALSE,
-  caption = "Estimates (seconds) from the full factorial (64 flights) vs. each half replicate analyzed alone (32 flights), with 95\\% CIs. Main effects are high minus low; R x W is the Question 2 difference in rotor effects. The last column gives each alias partner and its size in the full data.") |>
-  kable_styling(latex_options = c("HOLD_position", "scale_down"))
-```
-
-**What the half replicates would have gotten wrong:** Each half estimates the true effect plus (Half A) or minus (Half B) its alias partner, as Table 8 confirms. Main effects are aliased with three-way interactions, which are usually assumed negligible. Here, that assumption fails:
-
-* **Leg length would have vanished in Half A:** Its partner, $RWP$ (`r fmt(alias_val[2], 3)`), is nearly as large as the leg-length effect itself (`r fmt(eF[2], 3)`). So Half A estimates `r fmt(eA[2], 3)`, with a CI containing 0, and we would have concluded that **leg length has no effect**. Leg width's partner, $RLP$ (`r fmt(alias_val[3], 3)`), halves its estimate too, and its CI `r ci(cA[3, 1], cA[3, 2], 3)` also includes 0. So Half A would have flagged only two important factors instead of four.
-* **Half B would have overstated leg length:** It estimates `r fmt(eB[2], 3)`, roughly double the true effect. The clip effect is also distorted in both halves (`r fmt(eA[4], 3)` and `r fmt(eB[4], 3)` vs. `r fmt(eF[4], 3)`), because its partner $RLW$ isn't negligible either.
-* **Half A would have missed the best helicopter:** Design R appears only in Half B. Half A's best design, `r halfA_best` (`r fmt(cells$mean[cells$treatment == halfA_best])` seconds), flies about `r fmt(max(cells$mean) - cells$mean[cells$treatment == halfA_best])` seconds shorter, and someone running Half A would never have known.
-* **For Question 2, a half replicate would have worked, but only by luck:** $R \times W$ is aliased with $L \times P$, which turned out to be small (`r fmt(alias_val[5], 3)`), but we couldn't have known that beforehand.
-
-So the full factorial was worth its modest extra cost. For our helicopters, the half replicate's assumptions are false, and it would have misled us on Question 1 and, for Half A, on Question 3 as well.
-
 # Limitations and next steps
 
 * **One helicopter per condition:** Our CIs reflect drop-to-drop but not build-to-build variation, so they are likely somewhat too narrow for "helicopters of this design" in general, and an unusual build gets mixed into its condition's effect. Ideally we would build several copies of each design.
@@ -381,7 +324,7 @@ So the full factorial was worth its modest extra cost. For our helicopters, the 
 2. **Rotor length $\times$ leg width:** Yes. The longer rotor adds about `r fmt(effRlowW)` seconds with narrow legs but only `r fmt(effRhighW)` seconds with wide legs (difference `r fmt(-effRW)` seconds, 95% CI `r fmt(-q2$hi[3])` to `r fmt(-q2$lo[3])`).
 3. **Recommended design:** An 8.5 cm rotor, short (7.5 cm) narrow (3.2 cm) legs, and no paper clip, with an average flight time of `r fmt(tab3$mean[1])` seconds, clearly longer than every other combination.
 
-**A short reflection:** What struck us most was how much the conclusions depended on the design, not just on the data. We see that the same 64 flights told three different stories about leg length, depending on whether we analyzed all of them or only one half. Each half replicate was a perfectly reasonable experiment, yet its answer was only as good as an assumption it couldn't check. This project made the learnings much more concrete for us. Aliasing became the reason a whole factor could vanish, and choosing a design became a real trade-off between the cost of each run, what we already believe about the interactions, and what we're willing to assume in exchange for a smaller experiment. Extra helicopters were cheap, so we could measure everything. If each run cost a day of factory time or a patient's participation, a half replicate might be the right call, as long as its assumptions are stated honestly. We liked that statistics gives us a principled way to make that choice before collecting data and also the ability to check those decisions.
+**A short reflection:** What struck us most was how much the conclusions depend on design decisions made before any data are collected. Choosing between a full factorial and a half replicate was a real trade-off between the cost of each run, what we already believe about the interactions, and what we're willing to assume in exchange for a smaller experiment. Aliasing made that concrete: in a half replicate, the rotor-by-leg-width interaction we cared about would have been inseparable from the leg-length-by-clip interaction, and our F-tests show that the higher-order interactions a half replicate assumes away are real for these helicopters. Extra helicopters were cheap, so we could measure everything. If each run cost a day of factory time or a patient's participation, a half replicate might be the right call, as long as its assumptions are stated honestly. We liked that statistics gives us a principled way to make that choice before collecting data, and that the data can then tell us whether the assumptions behind it hold.
 
 \newpage
 
