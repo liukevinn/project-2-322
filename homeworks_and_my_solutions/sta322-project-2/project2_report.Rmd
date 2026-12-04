@@ -193,15 +193,13 @@ kable(data.frame(Factor = q1$factor, Change = q1$change,
   kable_styling(latex_options = "HOLD_position")
 ```
 
-All four CIs exclude 0, so every factor matters, but not equally:
+* **Paper clip (on = bad):** adding a clip shortens flight time by `r fmt(-q1$est[q1$factor=="Paper clip (P)"])` seconds (95% CI: `r fmt(-q1$hi[q1$factor=="Paper clip (P)"])` to `r fmt(-q1$lo[q1$factor=="Paper clip (P)"])`).
+* **Rotor length (long = good):** the 8.5 cm rotor adds `r fmt(q1$est[q1$factor=="Rotor length (R)"])` seconds (95% CI: `r fmt(q1$lo[q1$factor=="Rotor length (R)"])` to `r fmt(q1$hi[q1$factor=="Rotor length (R)"])`).
+* **Leg width and leg length (wide and long = bad):** they shorten flight time by about `r fmt(-q1$est[q1$factor=="Leg width (W)"], 3)` and `r fmt(-q1$est[q1$factor=="Leg length (L)"], 3)` seconds.
 
-* **Paper clip (most important, and it hurts):** adding a clip shortens flight time by `r fmt(-q1$est[q1$factor=="Paper clip (P)"])` seconds (95% CI: `r fmt(-q1$hi[q1$factor=="Paper clip (P)"])` to `r fmt(-q1$lo[q1$factor=="Paper clip (P)"])`), about `r round(100*-q1$est[q1$factor=="Paper clip (P)"]/mean(heli$time[heli$P==0]))`% of the average no-clip flight time.
-* **Rotor length (second, and it helps):** the 8.5 cm rotor adds `r fmt(q1$est[q1$factor=="Rotor length (R)"])` seconds (95% CI: `r fmt(q1$lo[q1$factor=="Rotor length (R)"])` to `r fmt(q1$hi[q1$factor=="Rotor length (R)"])`).
-* **Leg width and leg length (smaller, and the high settings hurt):** they shorten flight time by about `r fmt(-q1$est[q1$factor=="Leg width (W)"], 3)` and `r fmt(-q1$est[q1$factor=="Leg length (L)"], 3)` seconds. Their CIs overlap heavily, so we can't rank them against each other.
+**Caveat about interactions:** Rotor length interacts with both leg factors. The long rotor's benefit is `r fmt(-RL_int)` seconds smaller with long legs than with short legs (95% CI: `r fmt(-(RL_int + crit*se_int))` to `r fmt(-(RL_int - crit*se_int))`), and Question 2 shows a similar interaction with leg width. These interactions are as large as the leg main effects. Table 4 ranks overall importance, but it doesn't predict the effect of a change for every helicopter.
 
-**Caveat about interactions:** Rotor length interacts with both leg factors. The long rotor's benefit is `r fmt(-RL_int)` seconds smaller with long legs than with short legs (95% CI: `r fmt(-(RL_int + crit*se_int))` to `r fmt(-(RL_int - crit*se_int))`), and Question 2 shows a similar interaction with leg width. These interactions are as large as the leg main effects. So Table 4 ranks overall importance, but it doesn't predict the effect of a change for every helicopter.
-
-**Full-model coefficients:** For completeness, Table 5 reports the full regression. Its coefficients are conditional effects. For example, $\hat\beta_R =$ `r fmt(coef(regfull)["R"], 3)` is the rotor effect only for short, narrow legs without a clip (the mean of R minus the mean of 0, `r fmt(cells$mean[cells$treatment=="R"], 3)` $-$ `r fmt(cells$mean[cells$treatment=="0"], 3)`). That is more than three times the average rotor effect, which shows how much the interactions matter.
+**Full-model coefficients:** For completeness, Table 5 reports the full regression. Its coefficients are conditional effects. For example, $\hat\beta_R =$ `r fmt(coef(regfull)["R"], 3)` is the rotor effect only for short, narrow legs without a clip (the mean of R minus the mean of 0, `r fmt(cells$mean[cells$treatment=="R"], 3)` $-$ `r fmt(cells$mean[cells$treatment=="0"], 3)`). That is more than three times the average rotor effect which shows us just how much the interactions matter.
 
 ```{r coef-table}
 cf <- summary(regfull)$coefficients
@@ -243,7 +241,7 @@ kable(data.frame(Quantity = q2$q, `Estimate (s)` = fmt(q2$est, 3),
   kable_styling(latex_options = "HOLD_position")
 ```
 
-```{r q2-plot, fig.height=3.3, fig.cap="Mean flight time by rotor length and leg width, averaged over leg length and paper clip. Nonparallel lines indicate an interaction."}
+```{r q2-plot, fig.height=3.3, fig.cap="Mean flight time by rotor length and leg width, averaged over leg length and paper clip. Nonparallel lines here would indicate an interaction."}
 m_rw <- with(heli, tapply(time, list(R, W), mean))
 par(mar = c(4.5, 4.5, 1, 7), xpd = NA)
 matplot(0:1, m_rw, type = "b", pch = 19, lty = 1, lwd = 2,
@@ -255,7 +253,7 @@ legend("topleft", legend = c("Narrow legs (3.2 cm)", "Wide legs (5.0 cm)"),
        col = c("#257de0", "#f47230"), lwd = 2, pch = 19, bty = "n", cex = 0.85)
 ```
 
-**Yes, there is strong evidence that the effect of rotor length depends on leg width.** The longer rotor adds `r fmt(effRlowW)` seconds with narrow legs (95% CI: `r fmt(q2$lo[1])` to `r fmt(q2$hi[1])`), but only `r fmt(effRhighW)` seconds with wide legs (95% CI: `r fmt(q2$lo[2], 3)` to `r fmt(q2$hi[2])`), which is barely distinguishable from 0. So its benefit is `r fmt(-effRW)` seconds smaller with wide legs (95% CI: `r fmt(-q2$hi[3])` to `r fmt(-q2$lo[3])` seconds smaller), an interval well away from 0. In Figure 2, the two lines start together with the short rotor, but only the narrow-leg line climbs. In practice, a longer rotor is worth it for narrow-legged helicopters and does little for wide-legged ones.
+**There is strong evidence that the effect of rotor length depends on leg width.** The longer rotor adds `r fmt(effRlowW)` seconds with narrow legs (95% CI: `r fmt(q2$lo[1])` to `r fmt(q2$hi[1])`), but only `r fmt(effRhighW)` seconds with wide legs (95% CI: `r fmt(q2$lo[2], 3)` to `r fmt(q2$hi[2])`). So its benefit is `r fmt(-effRW)` seconds smaller with wide legs (95% CI: `r fmt(-q2$hi[3])` to `r fmt(-q2$lo[3])` seconds smaller), an interval well away from 0. In Figure 2, the two lines start together with the short rotor, but only the narrow-leg line climbs. In summary, a longer rotor is worth it for narrow-legged helicopters and does little for wide-legged ones.
 
 ## Question 3: What's the best combination?
 
@@ -310,8 +308,8 @@ sd_clip <- tapply(cells$sd, cells$P, function(s) sqrt(mean(s^2)))
 ```
 
 * **Normality:** The Q-Q plot follows the line apart from one long flight in condition L. With 64 flights, the $t$-based CIs are robust to mild non-normality.
-* **No drift across drops:** The mean times for drops 1 to 4 were `r paste(fmt(trial_means), collapse = ", ")` seconds, and neither the means nor the residuals show a trend. So there's no sign of helicopter wear or of the timer's technique changing (the concern from Section 2.4).
-* **Equal variance:** Clip flights vary less (typical SD `r fmt(sd_clip["1"], 3)` s) than no-clip flights (`r fmt(sd_clip["0"], 3)` s), likely because the added weight stabilizes the fall. This matters less than it seems. With equal cell sizes, the pooled $s^2$ is exactly the average of the 16 condition variances. Every main effect and averaged interaction weights all 16 conditions equally, so the pooled SEs for Questions 1 and 2 are *identical* to Neyman SEs that use each condition's own variance. Only the individual condition CIs in Question 3 are affected: they are too wide for clip conditions and too narrow for no-clip ones. Given R's large margin, this doesn't change our recommendation.
+* **No drift across drops:** The mean times for drops 1 to 4 were `r paste(fmt(trial_means), collapse = ", ")` seconds, and neither the means nor the residuals show a trend. So there's no sign of helicopter wear or of the timer's technique changing.
+* **Equal variance:** Clip flights vary less (typical SD `r fmt(sd_clip["1"], 3)` s) than no-clip flights (`r fmt(sd_clip["0"], 3)` s), likely because the added weight stabilizes the fall. This matters less than it seems. With equal cell sizes, the pooled $s^2$ is exactly the average of the 16 condition variances. Every main effect and averaged interaction weights all 16 conditions equally, so the pooled SEs for Questions 1 and 2 are *identical* to Neyman SEs that use each condition's own variance. Only the individual condition CIs in Question 3 are affected: they are too wide for clip conditions and too narrow for no-clip ones. However, given R's large margin, this doesn't change our recommendation.
 
 # Revisiting the design: what if we had run a half replicate?
 
@@ -372,9 +370,9 @@ So the full factorial was worth its modest extra cost. For our helicopters, the 
 
 # Limitations and next steps
 
-* **One helicopter per condition:** Our CIs reflect drop-to-drop but not build-to-build variation, so they are likely somewhat too narrow for "helicopters of this design" in general, and an unusual build gets mixed into its condition's effect. Ideally we would build several copies of each design. A cheaper next step is to build a few new copies of design R, to confirm that its long flights come from the design and not from our particular helicopter.
+* **One helicopter per condition:** Our CIs reflect drop-to-drop but not build-to-build variation, so they are likely somewhat too narrow for "helicopters of this design" in general, and an unusual build gets mixed into its condition's effect. Ideally we would build several copies of each design.
 * **No randomized run order:** We found no drift across consecutive drops, but we can't rule out changes over the whole session. A future run should randomize the order of all 64 drops.
-* **Hand timing:** Stopwatch reaction error adds noise, but not bias, since one person timed everything. Filming the drops would reduce it.
+* **Hand timing:** Stopwatch reaction error adds noise, but not bias, since one person timed everything. However, we do acknowledge that filming the drops would reduce it.
 * **Two levels per factor:** The strong rotor benefit suggests testing even longer rotors (with short, narrow legs and no clip) to see where the benefit levels off.
 
 # Conclusion
@@ -383,9 +381,7 @@ So the full factorial was worth its modest extra cost. For our helicopters, the 
 2. **Rotor length $\times$ leg width:** Yes. The longer rotor adds about `r fmt(effRlowW)` seconds with narrow legs but only `r fmt(effRhighW)` seconds with wide legs (difference `r fmt(-effRW)` seconds, 95% CI `r fmt(-q2$hi[3])` to `r fmt(-q2$lo[3])`).
 3. **Recommended design:** An 8.5 cm rotor, short (7.5 cm) narrow (3.2 cm) legs, and no paper clip, with an average flight time of `r fmt(tab3$mean[1])` seconds, clearly longer than every other combination.
 
-Re-analyzing our data as two half replicates also showed that the full factorial was worth its modest extra cost.
-
-**A short reflection:** What struck us most was how much the conclusions depended on the design, not just on the data. The same 64 flights told three different stories about leg length, depending on whether we analyzed all of them or only one half: it matters, it doesn't matter at all, or it matters twice as much. Each half replicate was a perfectly reasonable experiment, yet its answer was only as good as an assumption it couldn't check. That made this unit concrete for us. Aliasing became the reason a whole factor could vanish, and choosing a design became a real trade-off between the cost of each run, what we already believe about the interactions, and what we're willing to assume in exchange for a smaller experiment. Extra helicopters were cheap, so we could measure everything. If each run cost a day of factory time or a patient's participation, a half replicate might be the right call, as long as its assumptions are stated honestly. We liked that statistics gives us a principled way to make that choice before collecting data, and to check it afterward.
+**A short reflection:** What struck us most was how much the conclusions depended on the design, not just on the data. We see that the same 64 flights told three different stories about leg length, depending on whether we analyzed all of them or only one half. Each half replicate was a perfectly reasonable experiment, yet its answer was only as good as an assumption it couldn't check. This project made the learnings much more concrete for us. Aliasing became the reason a whole factor could vanish, and choosing a design became a real trade-off between the cost of each run, what we already believe about the interactions, and what we're willing to assume in exchange for a smaller experiment. Extra helicopters were cheap, so we could measure everything. If each run cost a day of factory time or a patient's participation, a half replicate might be the right call, as long as its assumptions are stated honestly. We liked that statistics gives us a principled way to make that choice before collecting data and also the ability to check those decisions.
 
 \newpage
 
