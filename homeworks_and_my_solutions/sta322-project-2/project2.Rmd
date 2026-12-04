@@ -1,0 +1,193 @@
+---
+title: "Project 2"
+author: "Eric Guan, Kevin Liu"
+output: pdf_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+Let's first run some exploratory data analysis for the data:
+
+```{r}
+helicopter = read.csv("helicopter.csv", header = T)
+boxplot(helicopter$time~helicopter$treatment,
+        xlab = "Treatment",
+        ylab = "Flight Time (seconds)",
+        las = 2, cex.axis = 0.8)
+```
+
+```{r}
+helicopter$treatmentnum = as.factor(helicopter$treatment)
+plot(as.numeric(helicopter$treatmentnum),
+     helicopter$time,
+     xlab = "Treatment",
+     ylab = "Flight Time (seconds)")
+```
+
+```{r}
+tapply(helicopter$time, helicopter$treatment, sd)
+tapply(helicopter$time, helicopter$treatment, mean)
+```
+
+The spread of flight times differs somewhat across treatment groups: the standard deviations range from about 0.04 to 0.23 seconds, and the groups with a paper clip are consistently less variable than those without. We use a pooled variance estimate below, and as a check we also computed confidence intervals using each group's own sample variance (the Neyman approach); the conclusions for all three questions were the same.
+
+```{r}
+#Full factorial model with all interactions
+regfull = lm(time~R*L*W*P, data = helicopter)
+summary(regfull)
+confint(regfull)
+```
+
+Now check the residuals of regfull:
+
+```{r}
+plot(regfull$residual,
+     x = as.numeric(helicopter$treatmentnum),
+     xlab = "Treatment",
+     ylab = "Residuals")
+abline(0, 0)
+```
+
+```{r}
+qqnorm(regfull$residuals)
+qqline(regfull$residuals)
+```
+
+The residuals seem to be centered around 0 with no extreme outliers, and the normal Q-Q plot is close to a straight line, so the normality assumption looks reasonable.
+
+```{r}
+regnoint = lm(time~R*L+R*W+R*P+
+                L*W+L*P+W*P,
+              data = helicopter)
+summary(regnoint)
+anova(regnoint, regfull)
+```
+
+```{r}
+regmain = lm(time~R+L+W+P,
+             data = helicopter)
+summary(regmain)
+anova(regmain, regfull)
+```
+
+Using the nested F-tests, dropping the three- and four-way interactions (p = 0.001), or dropping all interactions (p < 0.0001), makes the fit significantly worse. The higher-order interaction terms carry meaningful information, so we retain the full factorial model.
+
+# Question 1:
+
+To find the factors that seem to be most important for making helicopters fly longer, we can obtain the confidence intervals for the model. We start by getting the average treatment effect for each factor.
+
+```{r}
+effR = mean(helicopter$time[helicopter$R==1])-
+  mean(helicopter$time[helicopter$R==0])
+effL = mean(helicopter$time[helicopter$L==1])-
+  mean(helicopter$time[helicopter$L==0])
+effW = mean(helicopter$time[helicopter$W==1])-
+  mean(helicopter$time[helicopter$W==0])
+effP = mean(helicopter$time[helicopter$P==1])-
+  mean(helicopter$time[helicopter$P==0])
+effR
+effL
+effW
+effP
+```
+
+We can then find the 95% confidence intervals by taking the residual variance to estimate the variance of differences in means:
+
+```{r}
+s2 = sum(regfull$residual^2)/48
+#32 obs at high level, 32 obs at low level
+estvar = s2/32+s2/32
+crit = qt(0.975, 48)
+#95% CI for rotor length
+cat(c(effR-crit*sqrt(estvar)), c(effR+crit*sqrt(estvar)), "\n")
+#95% CI for leg length
+cat(c(effL-crit*sqrt(estvar)), c(effL+crit*sqrt(estvar)), "\n")
+#95% CI for leg width
+cat(c(effW-crit*sqrt(estvar)), c(effW+crit*sqrt(estvar)), "\n")
+#95% CI for paper clip
+cat(c(effP-crit*sqrt(estvar)), c(effP+crit*sqrt(estvar)), "\n")
+```
+
+The paper clip is the most important factor: averaged over the other factors, adding a paper clip shortens flight time by about 0.32 seconds (95% CI: 0.26 to 0.37 seconds). Rotor length is second: the 8.5 cm rotor lengthens flight time by about 0.20 seconds (95% CI: 0.14 to 0.25). Leg width and leg length matter less, and both hurt: the wider legs shorten flight time by about 0.10 seconds (95% CI: 0.05 to 0.16), and the longer legs by about 0.10 seconds (95% CI: 0.04 to 0.15). None of these intervals contains 0. However, the rotor-by-leg-length and rotor-by-leg-width interactions are about as large as the leg main effects (see the full model and Question 2). So the effects of leg length and leg width depend on rotor length, and these averages do not describe every helicopter.
+
+# Question 2:
+
+The interaction between R and W in the full factorial model just describes the interaction when leg length is short and there is no paper clip. So we need to estimate the interaction across other factors:
+
+```{r}
+mean00 = mean(helicopter$time[helicopter$R==0&
+                                helicopter$W==0])
+mean10 = mean(helicopter$time[helicopter$R==1&
+                                helicopter$W==0])
+mean01 = mean(helicopter$time[helicopter$R==0&
+                                helicopter$W==1])
+mean11 = mean(helicopter$time[helicopter$R==1&
+                                helicopter$W==1])
+#effect of rotor length when leg width is low
+effRlowW = mean10-mean00
+effRlowW
+#effect of rotor length when leg width is high
+effRhighW = mean11-mean01
+effRhighW
+#each conditional effect is a difference of two means of 16 flights each
+estvarcond = s2/16+s2/16
+#95% CI for rotor effect when leg width is low (3.2 cm)
+cat(c(effRlowW-crit*sqrt(estvarcond)),
+    c(effRlowW+crit*sqrt(estvarcond)), "\n")
+#95% CI for rotor effect when leg width is high (5.0 cm)
+cat(c(effRhighW-crit*sqrt(estvarcond)),
+    c(effRhighW+crit*sqrt(estvarcond)), "\n")
+#difference
+effRW = effRhighW-effRlowW
+effRW
+estvarRW = s2/16+s2/16+s2/16+s2/16
+#95% CI for the interaction effect
+cat(c(effRW-crit*sqrt(estvarRW)), c(effRW+crit*sqrt(estvarRW)), "\n")
+```
+
+Yes, there is strong evidence that the effect of rotor length differs by leg width. Averaged over leg length and paper clip, the longer rotor increases flight time by about 0.31 seconds (95% CI: 0.24 to 0.39) when the legs are narrow (3.2 cm), but by only about 0.08 seconds (95% CI: 0.003 to 0.16) when the legs are wide (5.0 cm). The difference, about 0.23 seconds less benefit from the longer rotor with wide legs, has a 95% CI of 0.13 to 0.34 seconds less, which excludes 0.
+
+# Question 3:
+
+```{r}
+tapply(helicopter$time, helicopter$treatment, mean)
+```
+
+```{r}
+helicopter$shortR = 1-helicopter$R
+regbest = lm(time~shortR*L*W*P,
+             data = helicopter)
+summary(regbest)
+confint(regbest)
+```
+
+```{r}
+#average flight times for each treatment condition
+trtmeans = tapply(helicopter$time,
+                  helicopter$treatment, mean)
+#estimated variance of each treatment mean
+estvarmean = s2/4
+#95% confidence intervals
+lower = trtmeans-crit*sqrt(estvarmean)
+upper = trtmeans+crit*sqrt(estvarmean)
+#display means and confidence intervals
+cbind(trtmeans, lower, upper)
+```
+
+```{r}
+#compare the best condition (R) to the second best (RL)
+effbest = trtmeans["R"]-trtmeans["RL"]
+effbest
+estvarbest = s2/4+s2/4
+#95% CI for the difference
+cat(c(effbest-crit*sqrt(estvarbest)),
+    c(effbest+crit*sqrt(estvarbest)), "\n")
+```
+
+So it should be R, which means the rotor length of 8.5 cm, leg length of 7.5 cm, leg width of 3.2 cm, and no paper clip. This helicopter had an average flight time of 2.24 seconds (95% CI: 2.13 to 2.35). That is about 0.36 seconds longer than the second-best design, RL (95% CI for the difference: 0.20 to 0.51 seconds), so the recommendation is clear. This recommendation applies only to the levels we tested; we cannot say whether, for example, an even longer rotor would do better.
+
+# Limitations
+
+Each of the 16 conditions was a single physical helicopter that was dropped 4 times in a row. Our confidence intervals therefore reflect drop-to-drop variation, but not variation from building a new helicopter of the same design. Any quirk of an individual helicopter, such as a slightly uneven fold, is mixed in with the effect of its condition. The order of the conditions was also not randomized. We kept the drop height, location, dropper, and timer the same throughout, and the flight times show no trend across the four drops of each helicopter. A stronger design would build several copies of each helicopter and fly the conditions in a random order.
