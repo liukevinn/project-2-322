@@ -257,7 +257,7 @@ legend("topleft", legend = c("Narrow legs (3.2 cm)", "Wide legs (5.0 cm)"),
 
 ## Question 3: What's the best combination?
 
-The higher-order interactions are real, so we can't predict the combinations from an additive model. Instead we use each condition's own mean, based on 4 flights, with $\widehat{\text{Var}}(\bar y_c) = s^2/4$.
+To find the best design, we compare the average flight time of each of the 16 conditions. Each average comes from 4 flights, so its estimated variance is $s^2/4$.
 
 ```{r q3}
 se_cell <- sqrt(s2 / 4)
